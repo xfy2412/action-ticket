@@ -12,15 +12,17 @@ interface TicketStore {
   /** 单条条件写：只有 active、未过期、且属于该 actor 才算成功。 */
   consume(id: string, actorId: string, now: number): Promise<boolean>;
   revoke(id: string, now: number): Promise<void>;
-  /** 只有 active 且未过期才记录；重复记录视为成功（幂等）。 */
-  satisfy(id: string, kind: string, now: number): Promise<boolean>;
+  /** 只有 active 且未过期才记录；重复记录视为成功（幂等）；reuse 可升级为 satisfy。 */
+  satisfy(id: string, kind: string, now: number, source: 'reuse' | 'satisfy'): Promise<boolean>;
   deleteExpired(now: number): Promise<number>;
 }
 ```
 
 除 `consume` 外，其余方法只需保证读写一致；`consume` 的原子性不能用"先读再写"近似。
 
-## 官方适配器：接 executor，不接连接池
+## 官方 SQL 适配器（计划中）：接 executor，不接连接池
+
+> 当前发布只带内存适配器与契约测试。下面定下 SQL 适配器的形态，实现待补——先定契约，避免每个使用者各写一套 SQL。
 
 ```ts
 import { createSqlStore, ACTION_TICKET_DDL } from 'action-ticket/sql';

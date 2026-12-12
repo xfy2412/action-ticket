@@ -19,8 +19,10 @@ accounts, sessions, HTTP or a particular database.
 
 ## Status
 
-**0.0.1 — design first.** The API and the storage contract are settled; the implementation is in
-progress. See [the design notes](docs/design.md).
+**0.0.1.** Core implemented: registries, resolve/observe hooks, escalation audit, reuse window,
+metadata, compare-and-set redemption, an in-memory store, a store contract kit and a runnable
+demo. A SQL adapter is specified but not implemented. The design notes remain the authority for
+behaviour.
 
 ## Quick start
 
@@ -52,6 +54,20 @@ await gate.redeem({ ticketId: ticket.ticketId, actorId, targetId, payload });
 // throws TicketError (`verification_pending` carries the missing groups) if the snapshot is unmet
 ```
 
+## Try it
+
+```bash
+pnpm install
+pnpm test        # behaviour and contract tests, run on the TypeScript sources
+pnpm demo        # http://127.0.0.1:8787
+```
+
+The demo is a single file with no build step: the risk slider changes the requirement set, the
+reuse window shows up in the pending list, and every issue reveals its resolution trace.
+
+Development runs TypeScript directly, so Node >= 22.18 is required here (the published build
+targets Node >= 20).
+
 ## The five ideas
 
 1. **An action declares a floor; hooks decide what this issue needs on top.** Add-only,
@@ -78,15 +94,16 @@ The reasoning behind each invariant, the hook protocol and every error code:
 
 ## Storage
 
-The core takes one small interface and knows nothing about your database. Two subpaths ship
-alongside it:
+An in-memory adapter ships for tests and demos. A SQL adapter (executor + dialect, no driver
+dependency) is specified in [docs/storage.md](docs/storage.md) and not yet implemented. Any store
+can be checked against the contract:
 
 ```ts
-import { createSqlStore } from 'action-ticket/sql';          // executor + dialect, no driver dep
-import { assertStoreContract } from 'action-ticket/conformance'; // test any adapter
-```
+import { createMemoryStore } from 'action-ticket/memory';
+import { assertStoreContract } from 'action-ticket/conformance';
 
-Schema, statements and adapter guidance: [docs/storage.md](docs/storage.md).
+await assertStoreContract(() => createMemoryStore());
+```
 
 ## Transport
 

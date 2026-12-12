@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%233457d5'/%3E%3Cpath d='M4 6h8M4 9h8' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+<title>action-ticket 演示</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f7f8; --panel: #ffffff; --ink: #1a1a1c; --muted: #66666e;
+    --line: #e2e2e6; --brand: #3457d5; --ok: #1a7f47; --warn: #b45309; --bad: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --panel: #1d1d20; --ink: #ececf1; --muted: #9a9aa4; --line: #2c2c31; --brand: #7c9bff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--ink);
+         font: 14px/1.55 ui-sans-serif, system-ui, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; display: grid; gap: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  p.lead { margin: 0; color: var(--muted); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  h2 { font-size: 14px; margin: 0 0 12px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+  select, input[type="range"] { font: inherit; }
+  select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  input.proof { padding: 6px 8px; min-width: 240px; border-radius: 8px; border: 1px solid var(--line);
+                background: var(--bg); color: var(--ink); font: inherit; }
+  button { font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--brand); }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+  .ticket { display: grid; gap: 6px; }
+  .muted { color: var(--muted); }
+  .group { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
+  .group.done { border-color: var(--ok); }
+  .badge { font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .badge.ok { color: var(--ok); border-color: var(--ok); }
+  .badge.reuse { color: var(--warn); border-color: var(--warn); }
+  .error { color: var(--bad); }
+  .success { color: var(--ok); }
+  pre { margin: 0; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+        overflow: auto; max-height: 220px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>action-ticket 演示</h1>
+    <p class="lead">申请一张票据 → 完成前置验证 → 兑现一次。风险越高，要求的验证项越多、票据寿命越短。</p>
+  </header>
+
+  <section>
+    <h2>1. 选择操作</h2>
+    <div class="row">
+      <label>动作
+        <select id="action">
+          <option value="document.delete">document.delete（需要 target）</option>
+          <option value="report.export">report.export（无需 target）</option>
+        </select>
+      </label>
+      <label>目标
+        <select id="target"></select>
+      </label>
+      <label>风险等级 <span id="riskLabel" class="mono">0</span>
+        <input id="risk" type="range" min="0" max="7" value="0" />
+      </label>
+      <button id="issueBtn" class="primary">申请票据</button>
+      <button id="resetBtn">重置文档</button>
+    </div>
+    <p class="muted" style="margin:10px 0 0">
+      风险 ≥ 3 追加 <code>strongConfirm</code>（邮箱或审批人）；≥ 5 拒绝复用窗口并把寿命压到 60 秒。
+    </p>
+    <div id="docsNote" class="muted" style="margin-top:8px"></div>
+  </section>
+
+  <section>
+    <h2>2. 票据与待办</h2>
+    <div id="ticket" class="ticket muted">还没有票据。</div>
+    <div id="groups" class="ticket" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="refreshBtn" disabled>刷新进度</button>
+      <button id="redeemBtn" class="primary" disabled>兑现</button>
+    </div>
+    <div id="outcome" style="margin-top:12px"></div>
+  </section>
+
+  <section>
+    <h2>3. 复用窗口</h2>
+    <p class="muted" style="margin:0 0 10px">
+      点下面的按钮模拟“刚刚完成过某项验证”，然后重新申请票据：非 fresh 的组会被直接吸收，不出现在待办里。
+    </p>
+    <div class="row">
+      <button data-remember="captcha">模拟刚完成 captcha</button>
+      <button data-remember="email">模拟刚完成 email</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>4. 解析过程（审计）</h2>
+    <div id="audit" class="muted">申请票据后显示每个钩子的贡献。</div>
+  </section>
+</main>
+
+<script>
+const PROOFS = { captcha: '42', email: '123456', approver: 'approve' };
+const state = { issued: null, progress: null };
+
+const el = id => document.getElementById(id);
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    headers: { 'content-type': 'application/json' },
+    ...options,
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(body.message || response.statusText), body);
+  return body;
+}
+
+function showError(error) {
+  const pending = error.pending?.length
+    ? '<div class="muted">未满足：' + error.pending.map(g => g.anyOf.join(' 或 ')).join(' + ') + '</div>'
+    : '';
+  el('outcome').innerHTML =
+    `<div class="error"><strong>${error.code || 'error'}</strong> ${error.message || ''}</div>${pending}`;
+}
+
+function setButtons() {
+  const ready = Boolean(state.issued);
+  el('refreshBtn').disabled = !ready;
+  el('redeemBtn').disabled = !ready;
+}
+
+function renderTicket() {
+  setButtons();
+  if (!state.issued) { el('ticket').textContent = '还没有票据。'; return; }
+  const left = Math.max(0, Math.round((state.issued.expiresAt - Date.now()) / 1000));
+  const status = state.progress?.status ?? 'active';
+  el('ticket').innerHTML = `
+    <div><span class="muted">票据</span> <code>${state.issued.ticketId}</code>
+         <span class="badge ${status === 'active' ? 'ok' : ''}">${status}</span></div>
+    <div><span class="muted">动作</span> ${state.issued.action}
+         <span class="muted">寿命剩余</span> <span class="mono">${left}s</span></div>
+    ${state.issued.requirementMeta ? `<div><span class="muted">解读</span> <code>${state.issued.requirementMeta}</code></div>` : ''}`;
+}
+
+function renderGroups() {
+  const groups = state.progress?.groups;
+  if (!groups) { el('groups').innerHTML = ''; return; }
+  el('groups').innerHTML = groups.map(group => {
+    const status = group.satisfiedBy
+      ? `<span class="badge ok">已满足 · ${group.satisfiedBy}</span>` +
+        (group.reused ? ' <span class="badge reuse">来自复用窗口</span>' : '')
+      : `<span class="badge">待完成</span>`;
+    const hints = group.anyOf.map(kind => PROOFS[kind] ?? '?').join(' 或 ');
+    const controls = group.satisfiedBy ? '' : `
+      <div class="row">
+        <input class="proof" data-proof name="proof" autocomplete="off" aria-label="验证凭据" placeholder="凭据：${hints}" />
+        ${group.anyOf.map(kind => `<button data-verify="${kind}">验证 ${kind}</button>`).join('')}
+      </div>`;
+    return `<div class="group ${group.satisfiedBy ? 'done' : ''}">
+      <div>${status} ${group.fresh ? '<span class="badge">fresh</span>' : ''}</div>
+      <div class="muted">任一即可：${group.anyOf.map(k => `<code>${k}</code>`).join(' · ')}</div>
+      ${controls}
+    </div>`;
+  }).join('');
+}
+
+function renderAudit(entries) {
+  if (!entries?.length) { el('audit').textContent = '这次签发没有策略钩子。'; return; }
+  el('audit').innerHTML = `<table>
+    <thead><tr><th>钩子</th><th>结果</th><th>追加</th><th>寿命</th><th>说明</th></tr></thead>
+    <tbody>${entries.map(entry => `<tr>
+      <td><code>${entry.hook}</code></td>
+      <td>${entry.outcome}</td>
+      <td>${entry.added.map(g => g.anyOf.join(' 或 ')).join(' + ') || '—'}</td>
+      <td class="mono">${Math.round(entry.ttlBefore / 1000)}→${Math.round(entry.ttlAfter / 1000)}s</td>
+      <td>${entry.note || (entry.reuseDenied ? '拒绝复用' : '—')}</td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+async function issue() {
+  el('outcome').innerHTML = '';
+  const action = el('action').value;
+  const body = { action, risk: Number(el('risk').value) };
+  if (action === 'document.delete') body.targetId = el('target').value;
+  const issued = await api('/api/actions', { method: 'POST', body: JSON.stringify(body) });
+  state.issued = issued;
+  state.progress = await api('/api/actions/' + encodeURIComponent(issued.ticketId));
+  renderTicket(); renderGroups();
+  renderAudit(await api('/api/actions/' + encodeURIComponent(issued.ticketId) + '/audit'));
+}
+
+async function refresh() {
+  if (!state.issued) return;
+  state.progress = await api('/api/actions/' + encodeURIComponent(state.issued.ticketId));
+  renderTicket(); renderGroups();
+}
+
+async function verify(kind, proof) {
+  try {
+    const result = await api('/api/actions/' + encodeURIComponent(state.issued.ticketId) + '/verify', {
+      method: 'POST', body: JSON.stringify({ kind, proof }),
+    });
+    if (result.ok === false) showError(result);
+    else await refresh();
+  } catch (error) {
+    showError(error);
+    await refresh().catch(() => {});
+  }
+}
+
+async function redeem() {
+  if (!state.issued) return;
+  try {
+    const body = await api('/api/actions/' + encodeURIComponent(state.issued.ticketId) + '/redeem', {
+      method: 'POST', body: JSON.stringify({ targetId: el('target').value, payload: {} }),
+    });
+    el('outcome').innerHTML = `<div class="success"><strong>已兑现</strong> <code>${JSON.stringify(body.result)}</code></div>`;
+    // The ticket is spent; the target list changes if the action deleted something.
+    state.issued = null;
+    state.progress = null;
+    renderTicket();
+    renderGroups();
+    await loadState();
+  } catch (error) {
+    showError(error);
+    await refresh().catch(() => {});
+  }
+}
+
+async function loadState() {
+  const info = await api('/api/state');
+  const selected = el('target').value;
+  el('target').innerHTML = info.documents
+    .map(doc => `<option value="${doc.id}">${doc.id} · ${doc.name}</option>`).join('');
+  if (info.documents.some(doc => doc.id === selected)) el('target').value = selected;
+  el('docsNote').textContent = info.documents.length
+    ? `${info.documents.length} 个文档可用。`
+    : '文档已全部删除，点「重置文档」恢复。';
+}
+
+async function remember(kind) {
+  await api('/api/simulate/verified', { method: 'POST', body: JSON.stringify({ kind }) });
+  el('outcome').innerHTML = `<div class="muted">已记下 <code>${kind}</code> 的近期验证；重新申请票据看效果。</div>`;
+}
+
+async function bootstrap() {
+  await loadState();
+  el('risk').addEventListener('input', () => { el('riskLabel').textContent = el('risk').value; });
+  el('issueBtn').addEventListener('click', () => issue().catch(showError));
+  el('refreshBtn').addEventListener('click', () => refresh().catch(showError));
+  el('redeemBtn').addEventListener('click', () => redeem().catch(showError));
+  el('resetBtn').addEventListener('click', async () => {
+    await api('/api/reset', { method: 'POST' });
+    el('outcome').innerHTML = '<div class="muted">文档已重置。</div>';
+    await loadState();
+  });
+  el('groups').addEventListener('click', event => {
+    const button = event.target.closest('[data-verify]');
+    if (!button) return;
+    const input = button.closest('.group')?.querySelector('[data-proof]');
+    verify(button.dataset.verify, input?.value ?? '').catch(showError);
+  });
+  document.querySelectorAll('[data-remember]').forEach(button => {
+    button.addEventListener('click', () => remember(button.dataset.remember).catch(showError));
+  });
+  setButtons();
+  setInterval(renderTicket, 1000);
+}
+
+bootstrap().catch(showError);
+</script>
+</body>
+</html>

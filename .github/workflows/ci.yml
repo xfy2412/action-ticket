@@ -1,0 +1,32 @@
+# Verification for every push and pull request. One job: this package has no
+# cross-package integration and no runtime dependencies, so typecheck, tests and
+# the exact tarball are the whole gate.
+name: ci
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm test
+      - run: pnpm run build
+      # Inspect the exact publishable artifact. `prepack` builds dist/, so this
+      # also proves a clean checkout can produce the shipped files.
+      - run: npm pack --dry-run

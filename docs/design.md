@@ -327,6 +327,8 @@ type SatisfyResult =
 | `verification_not_required` | `satisfy` | 提供方报告了未声明的 kind | 400 |
 | `ticket_expired` | `satisfy` / `redeem` | 超过 `expiresAt` | 410 |
 | `ticket_consumed` | `satisfy` / `redeem` | 已兑现或已吊销 | 409 |
+| `policy_failed` | `issue` | 策略钩子失败、审计写入失败或贡献不合法 | 500 |
+| `invalid_metadata` | `issue` | 元数据不满足形态或上限 | 400 |
 
 `message` 面向开发者与日志（英文），用户可见文案由调用方按 `code` 本地化。
 

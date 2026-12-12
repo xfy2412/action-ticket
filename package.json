@@ -3,7 +3,19 @@
   "version": "0.0.1",
   "description": "One-shot intent credentials with progressive verification: issue, progress, satisfy, redeem.",
   "type": "module",
+  "packageManager": "pnpm@12.4.1",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xfy2412/action-ticket.git"
+  },
+  "homepage": "https://github.com/xfy2412/action-ticket#readme",
+  "bugs": {
+    "url": "https://github.com/xfy2412/action-ticket/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=20"
   },
@@ -18,10 +30,6 @@
       "types": "./dist/memory.d.ts",
       "import": "./dist/memory.js"
     },
-    "./sql": {
-      "types": "./dist/sql.d.ts",
-      "import": "./dist/sql.js"
-    },
     "./conformance": {
       "types": "./dist/conformance.d.ts",
       "import": "./dist/conformance.js"
@@ -29,13 +37,20 @@
   },
   "files": [
     "dist",
+    "docs",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build",
     "test": "node --test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "demo": "node examples/demo/server.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
   },
   "keywords": [
     "authorization",
