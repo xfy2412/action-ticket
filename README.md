@@ -103,5 +103,6 @@ accept a proof from the client.
 
 ## Documentation
 
+- [docs/flow.md](docs/flow.md) — call order, failure points and state transitions (Chinese).
 - [docs/design.md](docs/design.md) — why each invariant exists (Chinese).
 - [docs/storage.md](docs/storage.md) — reference schema, statements, adapters.
